@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vera AI</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Vera AI</h1>
+        <p>Vera message engine</p>
+        <p>This is my small dashboard for testing the API.</p>
+        <p>Status: <b id="uptime">starting</b></p>
+      </header>
+
+      <section class="counts">
+        <h2>Loaded data</h2>
+        <p>Categories: <b id="count-category">0</b></p>
+        <p>Merchants: <b id="count-merchant">0</b></p>
+        <p>Customers: <b id="count-customer">0</b></p>
+        <p>Triggers: <b id="count-trigger">0</b></p>
+      </section>
+
+      <section>
+        <div class="box">
+          <h2>Try message</h2>
+          <label>
+            Merchant
+            <select id="merchant-select">
+              <option value="">No merchants loaded yet</option>
+            </select>
+          </label>
+          <label>
+            Trigger type
+            <select id="trigger-kind">
+              <option value="curious_ask_due">curious ask</option>
+              <option value="perf_dip">performance dip</option>
+              <option value="review_theme_emerged">review theme</option>
+              <option value="ipl_match_today">IPL match</option>
+              <option value="local_search_surge">local search surge</option>
+            </select>
+          </label>
+          <button id="compose-btn" type="button">Compose preview</button>
+          <pre id="preview">Load contexts through /v1/context, then test a message here.</pre>
+        </div>
+
+        <div class="box">
+          <h2>Logs</h2>
+          <div id="logs" class="logs">No activity yet.</div>
+        </div>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

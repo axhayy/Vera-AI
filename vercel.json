@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/index.js",
+      "use": "@vercel/node"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "api/index.js"
+    }
+  ],
+  "env": {
+    "TEAM_NAME": "Vera AI",
+    "TEAM_MEMBERS": "Akshay",
+    "CONTACT_EMAIL": "akshaykanha31@gmail.com"
+  }
+}

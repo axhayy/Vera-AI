@@ -1,0 +1,17 @@
+{
+  "name": "vera-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Express/Node backend for Vera AI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/smoke_node.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

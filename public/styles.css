@@ -1,0 +1,80 @@
+body {
+  font-family: Arial, sans-serif;
+  margin: 20px;
+  background: #f2f2f2;
+  color: #111;
+}
+
+main {
+  max-width: 900px;
+}
+
+h1 {
+  font-size: 28px;
+  margin-bottom: 5px;
+}
+
+h2 {
+  font-size: 20px;
+  margin-top: 0;
+}
+
+header,
+.counts,
+.box {
+  background: white;
+  border: 1px solid #999;
+  padding: 15px;
+  margin-bottom: 15px;
+}
+
+.counts p {
+  display: inline-block;
+  margin-right: 25px;
+}
+
+label {
+  display: block;
+  margin-bottom: 12px;
+}
+
+select,
+button {
+  display: block;
+  margin-top: 5px;
+  padding: 6px;
+  width: 260px;
+}
+
+button {
+  width: auto;
+  cursor: pointer;
+}
+
+pre,
+.logs {
+  background: #eeeeee;
+  border: 1px solid #aaa;
+  padding: 10px;
+  min-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: Consolas, monospace;
+  font-size: 13px;
+}
+
+.log-entry {
+  border-bottom: 1px solid #ccc;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 600px) {
+  body {
+    margin: 10px;
+  }
+
+  select {
+    width: 100%;
+  }
+}
