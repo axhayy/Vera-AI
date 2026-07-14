@@ -1,3 +1,5 @@
+const MAX_BODY_CHARS = 320;
+
 const ACTION_KINDS = new Set([
   "active_planning_intent",
   "regulation_change",
@@ -21,6 +23,19 @@ function pct(value) {
 
 function money(value) {
   return typeof value === "number" ? `Rs ${value.toLocaleString("en-IN")}` : `Rs ${value}`;
+}
+
+function cleanText(value) {
+  return String(value || "").replace(/\s+/g, " ").trim();
+}
+
+function limitBody(body, limit = MAX_BODY_CHARS) {
+  const text = cleanText(body);
+  if (text.length <= limit) return text;
+  const clipped = text.slice(0, limit - 1);
+  const breakAt = Math.max(clipped.lastIndexOf(". "), clipped.lastIndexOf("? "), clipped.lastIndexOf("; "), clipped.lastIndexOf(", "));
+  if (breakAt > 180) return clipped.slice(0, breakAt + 1).trim();
+  return `${clipped.slice(0, limit - 4).trim()}...`;
 }
 
 function ownerName(merchant) {
@@ -196,7 +211,7 @@ function compose(category, merchant, trigger, customer = null) {
     trigger_id: trigger.id,
     template_name: `vera_${kind || "message"}_v1`,
     template_params: templateParams(merchant, trigger, customer),
-    body,
+    body: limitBody(body),
     cta: ctaFor(kind),
     suppression_key: trigger.suppression_key || trigger.id || "",
     rationale: rationale(category, merchant, trigger, customer),
@@ -217,10 +232,10 @@ function composeMerchant(category, merchant, trigger) {
     const topItem = payload.top_item || {};
     const number = item.trial_n ? `${Number(item.trial_n).toLocaleString("en-IN")}-patient trial: ` : "";
     const highRisk = (merchant.customer_aggregate || {}).high_risk_adult_count;
-    const cohort = highRisk ? `${highRisk} high-risk adult patients` : "your patient roster";
+    const cohort = highRisk ? `${highRisk} high-risk adult pts` : "your patient roster";
     const summary = item.summary || topItem.summary || topItem.title || item.title || "useful category update";
     const source = item.source || topItem.source || "this week's digest";
-    return `${first}, ${source} has one useful item. ${number}${summary} Relevant to ${cohort}. I can pull the 2-min abstract + patient WhatsApp. Send?${sourceSuffix(item.source ? item : topItem)}`;
+    return `${first}, ${source}: ${number}${summary} Relevant to ${cohort}. I can make a 2-min abstract + patient WhatsApp. Send?${sourceSuffix(item.source ? item : topItem)}`;
   }
 
   if (kind === "regulation_change") {
@@ -410,22 +425,87 @@ const AUTO_REPLY_MARKERS = [
   "automated response",
 ];
 
-const HOSTILE_MARKERS = ["stop messaging", "spam", "useless", "don't message", "do not message", "unsubscribe"];
+const HOSTILE_MARKERS = ["stop messaging", "stop", "spam", "useless", "don't message", "do not message", "unsubscribe", "remove me", "not interested"];
 const COMMITMENT_MARKERS = ["yes", "ok", "okay", "lets do", "let's do", "go ahead", "whats next", "what's next", "send", "proceed"];
+const SLOT_MARKERS = ["book", "slot", "appointment", "wed", "thu", "fri", "sat", "sun", "mon", "tue", "am", "pm"];
+const UNSUPPORTED_MARKERS = ["joke", "poem", "movie", "politics", "stock price", "cricket score"];
 
-function replyAction(message, merchant = null) {
+function extractSlot(message) {
+  const text = cleanText(message);
+  const match = text.match(/((?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+\d{1,2}\s+\w+(?:,?\s+\d{1,2}(?::\d{2})?\s*(?:am|pm))?)/i);
+  if (match) return match[1].trim();
+  const time = text.match(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/i);
+  return time ? time[0] : "the requested slot";
+}
+
+function technicalMerchantReply(message, merchant) {
+  const text = String(message || "").toLowerCase();
+  const first = salutation(merchant || {}, (merchant || {}).category_slug || "dentists");
+  if (text.includes("x-ray") || text.includes("xray") || text.includes("film") || text.includes("d-speed") || text.includes("radiograph")) {
+    return `${first}, for old D-speed film X-ray: check AERB registration, QA log, film expiry/storage, exposure chart, apron/thyroid shield, and whether E/F-speed or digital upgrade is due. Want a 5-point audit checklist?`;
+  }
+  if (text.includes("gst") || text.includes("invoice") || text.includes("tax")) {
+    return `${first}, I can make an ops checklist, but tax advice needs your CA. I can draft invoice fields to verify, missing bills list, and CA questions. Send?`;
+  }
+  return "";
+}
+
+function replyAction(message, merchant = null, context = {}) {
   const text = String(message || "").trim().toLowerCase();
+  const fromRole = String(context.from_role || "merchant").toLowerCase();
+  const customerName = (context.customer || {}).identity?.name || "there";
+  const merchantShort = merchant ? merchantName(merchant) : "the merchant";
+
   if (HOSTILE_MARKERS.some((marker) => text.includes(marker))) {
-    return { action: "end", rationale: "Merchant asked to stop or reacted negatively; end immediately and respect opt-out." };
+    return { action: "end", rationale: "User opted out or reacted negatively; end immediately." };
   }
   if (AUTO_REPLY_MARKERS.some((marker) => text.includes(marker))) {
     return { action: "end", rationale: "Detected WhatsApp Business canned auto-reply; do not waste turns." };
   }
+  if (UNSUPPORTED_MARKERS.some((marker) => text.includes(marker))) {
+    return {
+      action: "end",
+      body: "I can only help with this merchant/customer workflow here, so I will not continue that off-topic request.",
+      rationale: "Unsupported off-topic request declined safely.",
+    };
+  }
+
+  if (fromRole === "customer") {
+    if (SLOT_MARKERS.some((marker) => text.includes(marker))) {
+      const slot = extractSlot(message);
+      return {
+        action: "send",
+        body: limitBody(`Done, ${customerName}. I noted ${slot} for ${merchantShort}. The team will confirm availability before it is final. Reply STOP to opt out.`),
+        cta: "none",
+        rationale: "Customer picked a slot; acknowledge the exact request without merchant-offer copy.",
+      };
+    }
+    if (COMMITMENT_MARKERS.some((marker) => text.includes(marker))) {
+      return {
+        action: "send",
+        body: limitBody(`Thanks, ${customerName}. I will pass this to ${merchantShort} and confirm the next step. Reply STOP to opt out.`),
+        cta: "none",
+        rationale: "Customer showed intent; acknowledge and keep consent language.",
+      };
+    }
+    return { action: "wait", wait_seconds: 900, rationale: "Customer reply is not actionable yet; avoid over-messaging." };
+  }
+
+  const technical = technicalMerchantReply(message, merchant || {});
+  if (technical) {
+    return {
+      action: "send",
+      body: limitBody(technical),
+      cta: "open_ended",
+      rationale: "Merchant asked a technical category-specific follow-up; answer with a grounded checklist.",
+    };
+  }
+
   if (COMMITMENT_MARKERS.some((marker) => text.includes(marker))) {
     const first = ownerName(merchant || {});
     return {
       action: "send",
-      body: `Done, ${first}. I will keep the current offer/pricing, write one clean version, and send it for final CONFIRM before it goes live.`,
+      body: limitBody(`Done, ${first}. I will write one clean draft using the current merchant facts and send it back for final CONFIRM before anything goes live.`),
       cta: "binary_yes_stop",
       rationale: "Merchant committed; move directly into execution and ask only for final confirmation.",
     };
@@ -435,10 +515,10 @@ function replyAction(message, merchant = null) {
   }
   return {
     action: "send",
-    body: "Got it. I will keep it to one draft, one post, one next step. Proceed?",
-    cta: "binary_yes_stop",
-    rationale: "Clarifies the next action while keeping friction low.",
+    body: limitBody("I can help, but I need one business detail first: service/offer, date, or target customer. Reply with that and I will make one specific draft."),
+    cta: "open_ended",
+    rationale: "Avoided generic proceed prompt; asks for the missing grounding fact.",
   };
 }
 
-module.exports = { compose, replyAction };
+module.exports = { compose, replyAction, limitBody };

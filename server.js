@@ -98,7 +98,12 @@ app.post("/v1/tick", (req, res) => {
 
 app.post("/v1/reply", (req, res) => {
   const merchant = store.contexts.merchant[req.body.merchant_id];
-  const action = replyAction(req.body.message, merchant);
+  const customer = req.body.customer_id ? store.contexts.customer[req.body.customer_id] : null;
+  const action = replyAction(req.body.message, merchant, {
+    from_role: req.body.from_role,
+    customer,
+    conversation: req.body.conversation_id ? store.conversations[req.body.conversation_id] : null,
+  });
   if (req.body.conversation_id) {
     store.conversations[req.body.conversation_id] = {
       ...(store.conversations[req.body.conversation_id] || { merchant_id: req.body.merchant_id }),

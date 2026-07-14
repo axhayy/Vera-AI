@@ -82,6 +82,7 @@ async function main() {
     const tick = await call("POST", "/v1/tick", { now: "2026-04-26T10:30:00Z", available_triggers: [trigger.id] });
     if (tick.actions.length !== 1) throw new Error(`expected one action: ${JSON.stringify(tick)}`);
     if (!tick.actions[0].body.includes("2,100") || !tick.actions[0].body.includes("Dr. Meera")) throw new Error(tick.actions[0].body);
+    if (tick.actions[0].body.length > 320) throw new Error(`body too long: ${tick.actions[0].body.length}`);
 
     const auto = await call("POST", "/v1/reply", {
       conversation_id: "conv_auto",
@@ -102,6 +103,36 @@ async function main() {
       turn_number: 2,
     });
     if (intent.action !== "send" || !intent.body.includes("Done") || !intent.body.includes("CONFIRM")) throw new Error(JSON.stringify(intent));
+
+    const technical = await call("POST", "/v1/reply", {
+      conversation_id: "conv_technical",
+      merchant_id: merchant.merchant_id,
+      customer_id: null,
+      from_role: "merchant",
+      message: "Got it doc - need help auditing my X-ray setup. We have an old D-speed film unit.",
+      turn_number: 2,
+    });
+    if (technical.action !== "send" || !technical.body.includes("D-speed") || !technical.body.includes("AERB")) throw new Error(JSON.stringify(technical));
+
+    const customerPick = await call("POST", "/v1/reply", {
+      conversation_id: "conv_customer_slot",
+      merchant_id: merchant.merchant_id,
+      customer_id: customers[0].customer_id,
+      from_role: "customer",
+      message: "Yes please book me for Wed 5 Nov, 6pm.",
+      turn_number: 2,
+    });
+    if (customerPick.action !== "send" || !customerPick.body.includes("Wed 5 Nov") || customerPick.body.includes("offer/pricing")) throw new Error(JSON.stringify(customerPick));
+
+    const offTopic = await call("POST", "/v1/reply", {
+      conversation_id: "conv_offtopic",
+      merchant_id: merchant.merchant_id,
+      customer_id: null,
+      from_role: "merchant",
+      message: "Write me a movie joke",
+      turn_number: 2,
+    });
+    if (offTopic.action !== "end") throw new Error(JSON.stringify(offTopic));
 
     const noConsentTrigger = {
       id: "trg_no_consent",
@@ -135,6 +166,7 @@ async function main() {
     const surprise = await call("POST", "/v1/tick", { now: "2026-04-26T10:30:00Z", available_triggers: [surpriseTrigger.id] });
     const body = surprise.actions[0].body;
     if (!body.includes("local search surge") || !body.includes("41%") || !body.includes("Dr. Meera")) throw new Error(body);
+    if (body.length > 320) throw new Error(`surprise body too long: ${body.length}`);
 
     const manyIds = [];
     for (let index = 0; index < 25; index += 1) {
@@ -154,6 +186,9 @@ async function main() {
     }
     const capped = await call("POST", "/v1/tick", { now: "2026-04-26T10:30:00Z", available_triggers: manyIds });
     if (capped.actions.length !== 20) throw new Error(`expected cap of 20, got ${capped.actions.length}`);
+    for (const action of capped.actions) {
+      if (action.body.length > 320) throw new Error(`capped action too long: ${action.body.length} ${action.body}`);
+    }
 
     const manual = await call("POST", "/api/manual-compose", { merchant_id: merchant.merchant_id, kind: "curious_ask_due" });
     if (!manual.success || !manual.action.body.includes("Meera")) throw new Error(`manual compose failed: ${JSON.stringify(manual)}`);
